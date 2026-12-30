@@ -36,7 +36,7 @@ jobs:
           test -n "$app"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist"
-          lipo -verify_arch arm64 "$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          lipo "$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")" -verify_arch arm64
           test ! -e "$app/embedded.mobileprovision"
 
       - name: 打包成 IPA

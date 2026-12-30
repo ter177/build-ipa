@@ -25,7 +25,7 @@ jobs:
           cd kit
           xcodebuild build \
             -project Pinky.xcodeproj \
-            -target PinkyLite \
+            -scheme PinkyLite \
             -configuration Debug \
             -destination 'generic/platform=iOS' \
             -derivedDataPath dd \

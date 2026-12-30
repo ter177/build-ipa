@@ -6,7 +6,7 @@ on:
 jobs:
   build:
     # 需要带 Xcode 的 macOS runner；若镜像里 Xcode 版本太旧，换 macos-26 / xcode-27 标签
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - name: 准备（下载并校验官方 iPhone 工程包）

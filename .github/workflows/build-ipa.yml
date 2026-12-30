@@ -1,0 +1,60 @@
+name: Build PinkyLite unsigned IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # 需要带 Xcode 的 macOS runner；若镜像里 Xcode 版本太旧，换 macos-26 / xcode-27 标签
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: 准备（下载并校验官方 iPhone 工程包）
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            -o kit.tar.gz \
+            https://github.com/DIYgod/pinky/releases/download/v2026.1230.5/pinky-iphone-2026.1230.5.tar.gz
+          echo "92947c4ab5b6634730bc98f7dcf1fcf7c8a371e618621b5bc0c67741b0954b65  kit.tar.gz" | shasum -a 256 -c -
+          mkdir -p kit && tar -xzf kit.tar.gz -C kit --strip-components 1
+          xcodebuild -version
+
+      - name: 编译 PinkyLite（不签名）
+        run: |
+          set -euo pipefail
+          cd kit
+          xcodebuild build \
+            -project Pinky.xcodeproj \
+            -target PinkyLite \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath dd \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tail -n 40
+          app=$(find dd/Build/Products -maxdepth 2 -name 'PinkyLite.app' -type d -print -quit)
+          test -n "$app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist"
+          lipo -verify_arch arm64 "$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          test ! -e "$app/embedded.mobileprovision"
+
+      - name: 打包成 IPA
+        run: |
+          set -euo pipefail
+          cd kit
+          app=$(find dd/Build/Products -maxdepth 2 -name 'PinkyLite.app' -type d -print -quit)
+          rm -rf out && mkdir -p out/Payload
+          ditto "$app" "out/Payload/PinkyLite.app"
+          cd out
+          ditto -c -k --keepParent Payload PinkyLite-2026.1230.5-unsigned.ipa
+          shasum -a 256 PinkyLite-2026.1230.5-unsigned.ipa | tee SHA256SUMS
+          mkdir -p ../dist && mv PinkyLite-2026.1230.5-unsigned.ipa SHA256SUMS ../dist/
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: PinkyLite-2026.1230.5-unsigned-ipa
+          path: kit/dist/
+          if-no-files-found: error
+          retention-days: 1
